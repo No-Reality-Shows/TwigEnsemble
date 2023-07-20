@@ -46,6 +46,7 @@ class TwigEnsembleRegressor:
                  n_twigs=100,
                  max_batch_size=1000,
                  max_batch_features=0.25,
+                 keep_threshold=0.05,
                  verbose = 0):
         
         self._max_iter = max_iter
@@ -56,6 +57,7 @@ class TwigEnsembleRegressor:
         self._max_batch_size = max_batch_size
         self._max_batch_features = max_batch_features
         self._verbose = verbose
+        self._keep_threshold = keep_threshold
         self._best_scores = {}
         self._logic_models = {}
         
@@ -362,7 +364,7 @@ class TwigEnsembleRegressor:
                     cv_results = np.vstack((cv_results, np.array([cv_score, p_value])))
                     
                 #continue to next rule of rule is useless
-                if np.mean(cv_results[:,1]) > 0.05:
+                if np.mean(cv_results[:,1]) > self._keep_threshold:
                    # print('rule useless')
                     new_best_scores = self._best_scores.copy()
                     continue

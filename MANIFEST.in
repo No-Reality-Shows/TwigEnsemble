@@ -1,0 +1,9 @@
+include LICENSE README.md CHANGELOG.md
+include tests/*.py
+prune notebooks
+prune examples
+prune data
+prune legacy
+prune docs
+prune .github
+global-exclude *.py[cod] *.nbc *.nbi

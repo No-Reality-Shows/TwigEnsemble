@@ -1,0 +1,30 @@
+# Python artifacts
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.coverage
+htmlcov/
+.numba_cache/
+*.nbc
+*.nbi
+
+# Local environments and editors
+.venv/
+venv/
+.env
+.env.*
+!.env.example
+.ipynb_checkpoints/
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Serialized models / local experiment outputs
+*.pkl
+*.pickle
+*.joblib
+outputs/

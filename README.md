@@ -605,8 +605,8 @@ for results in (iris_results, any_results, reg_results):
 | Resource | Description |
 | --- | --- |
 | [Quick start script](examples/quick_start.py) | Runnable classification, constraints, regression and ANY examples |
-| [Fraud operations lab](notebooks/Twig_Fraud_Operations_Hands_On.ipynb) | End-to-end simulated fraud workflow, secondary loss, audits, updates and pruning |
-| [V2.2 experiments](notebooks/Twig_Ensemble_v2_2_Voting_Constraints_ANY.ipynb) | Voting, ANY rules and constraints, including multiclass and regression |
+| [Fraud operations lab](notebooks/3_Synthetic_Fraud_Operations_Hands_On.ipynb) | End-to-end simulated fraud workflow, secondary loss, audits, updates and pruning |
+| [V2.2 experiments](notebooks/2_Twig_Ensemble_v2_Voting_Constraints_ANY.ipynb) | Voting, ANY rules and constraints, including multiclass and regression |
 | [Usage guide](docs/usage.md) | Detailed prediction, constraint, calibration, pruning and update API |
 | [Release guide](docs/releasing.md) | Repository migration, package builds and PyPI release steps |
 | [Changelog](CHANGELOG.md) | Version history |

@@ -376,19 +376,102 @@ For probability-mode classifiers, `calibrate_probabilities(X_calibration, y_cali
 
 ### Prune rules and predicates
 
-Rules can be retired or simplified with separate calibration and selection datasets:
+Twig supports two kinds of pruning:
+
+- `prune_weak_rules` removes entire rules when the selection objective and applicable ensemble constraints permit it.
+- `prune_rules` simplifies individual rules by greedily removing conditions. It recalculates statistics for each modified rule on a separate calibration dataset before evaluating the candidate on the selection dataset.
+
+The following **self-contained Iris example** explicitly defines all four datasets. It trains a separate model so the earlier Quick Start models remain unchanged for the benchmarks.
+
+| Dataset | Purpose |
+| --- | --- |
+| Training | Discover and fit the initial rules. |
+| Pruning calibration | Re-estimate target statistics when a rule's conditions change. |
+| Pruning selection | Decide whether to accept a rule removal or simplification. |
+| Test | Evaluate the model before and after pruning without using these results to select rules. |
 
 ```python
-# Retire whole rules if removal satisfies the objective and applicable gates.
-model.prune_weak_rules(X_selection, y_selection)
+from sklearn.datasets import load_iris
+from sklearn.model_selection import train_test_split
+from sklearn.metrics import accuracy_score
+from twig_ensemble import TwigEnsembleClassifier
 
-# Greedily remove redundant predicates, re-estimating each modified rule.
-changes = model.prune_rules(
+X, y = load_iris(return_X_y=True, as_frame=True)
+
+# Reserve an untouched test dataset.
+X_dev, X_test, y_dev, y_test = train_test_split(
+    X, y, test_size=0.25, stratify=y, random_state=42
+)
+
+# Reserve separate labeled observations for pruning.
+X_train, X_prune, y_train, y_prune = train_test_split(
+    X_dev, y_dev, test_size=0.30, stratify=y_dev, random_state=42
+)
+
+# Separate rule-statistics recalibration from rule selection.
+X_calibration, X_selection, y_calibration, y_selection = train_test_split(
+    X_prune, y_prune, test_size=0.50, stratify=y_prune, random_state=42
+)
+
+pruning_model = TwigEnsembleClassifier(
+    prediction_mode="vote",
+    max_iter=100,
+    max_rules=80,
+    random_state=42,
+)
+pruning_model.fit(X_train, y_train)
+
+rules_before = pruning_model.get_model_rules()
+accuracy_before = accuracy_score(y_test, pruning_model.predict(X_test))
+
+# Retire whole rules if removal satisfies the objective and applicable gates.
+dropped = pruning_model.prune_weak_rules(X_selection, y_selection)
+
+# Simplify individual predicates, re-estimating each modified rule.
+changes = pruning_model.prune_rules(
     X_calibration, y_calibration, X_selection, y_selection
 )
+
+rules_after = pruning_model.get_model_rules()
+accuracy_after = accuracy_score(y_test, pruning_model.predict(X_test))
+
+conditions_before = int(rules_before["n_conditions"].sum()) if len(rules_before) else 0
+conditions_after = int(rules_after["n_conditions"].sum()) if len(rules_after) else 0
+
+print(f"Rules before:       {len(rules_before)}")
+print(f"Rules after:        {len(rules_after)}")
+print(f"Rules removed:      {len(dropped)}")
+print(f"Predicates pruned:  {len(changes)}")
+print(f"Conditions before:  {conditions_before}")
+print(f"Conditions after:   {conditions_after}")
+print(f"Accuracy before:    {accuracy_before:.4f}")
+print(f"Accuracy after:     {accuracy_after:.4f}")
+print("Dropped rule IDs:", dropped)
+print("Predicate changes:")
+print(changes.to_string(index=False) if not changes.empty else "None accepted")
 ```
 
-For secondary-gated models pass the corresponding `y2_eval` and, for predicate pruning, `y2_cal`. Use fresh labeled data and keep a separate untouched final test set. Inspect `model.get_model_rules()`, `model.events_`, and (for configured constraints) `model.constraint_rejections_` when reviewing changes. Existing rules are not automatically reapproved after drift; in ANY mode previously learned rules remain positive triggers until the rule set is explicitly changed.
+**Example output** (fixed seed):
+
+```text
+Rules before:       8
+Rules after:        3
+Rules removed:      5
+Predicates pruned:  0
+Conditions before:  12
+Conditions after:   4
+Accuracy before:    0.9211
+Accuracy after:     0.9211
+Dropped rule IDs: ['R000004', 'R000006', 'R000005', 'R000001', 'R000002']
+Predicate changes:
+None accepted
+```
+
+In this small example, whole-rule pruning reduces the ensemble while retaining the same held-out accuracy; no condition-level changes were accepted afterward. These methods are greedy and do not guarantee that any particular rule or predicate can be removed. A larger dataset generally provides more reliable calibration and selection evidence. The selection objective and constraints are evaluated on the selection set; they do not guarantee unchanged test performance.
+
+For a **model with secondary-outcome constraints**, split the aligned secondary outcome along with the features and primary labels. Supply the actual secondary outcomes for the pruning subsets via `y2_eval=loss_selection` and, for predicate pruning, `y2_cal=loss_calibration`. These loss arrays are not needed for the Iris example.
+
+For an already-fitted model, use newly collected labeled observations for these pruning subsets instead of retraining. Never substitute the final test set for selection or calibration data. Inspect `model.get_model_rules()`, `model.events_`, and (for configured constraints) `model.constraint_rejections_` when reviewing changes. Existing rules are not automatically reapproved after drift; in ANY mode previously learned rules remain positive triggers until the rule set is explicitly changed.
 
 ## Illustrative benchmarks
 
@@ -522,8 +605,8 @@ for results in (iris_results, any_results, reg_results):
 | Resource | Description |
 | --- | --- |
 | [Quick start script](examples/quick_start.py) | Runnable classification, constraints, regression and ANY examples |
-| [Fraud operations lab](notebooks/3_Synthetic_Fraud_Operations_Hands_On.ipynb) | End-to-end simulated fraud workflow, secondary loss, audits, updates and pruning |
-| [V2.2 experiments](notebooks/0_Twig_Ensemble_v2_Experiments.ipynb) | Voting, ANY rules and constraints, including multiclass and regression |
+| [Fraud operations lab](notebooks/Twig_Fraud_Operations_Hands_On.ipynb) | End-to-end simulated fraud workflow, secondary loss, audits, updates and pruning |
+| [V2.2 experiments](notebooks/Twig_Ensemble_v2_2_Voting_Constraints_ANY.ipynb) | Voting, ANY rules and constraints, including multiclass and regression |
 | [Usage guide](docs/usage.md) | Detailed prediction, constraint, calibration, pruning and update API |
 | [Release guide](docs/releasing.md) | Repository migration, package builds and PyPI release steps |
 | [Changelog](CHANGELOG.md) | Version history |
